@@ -207,6 +207,12 @@ class AppIndicatorProxy extends DBusProxy {
         if (prop.endsWith('Icon'))
             props.unshift('IconThemePath');
 
+        const valueProps = [prop, `${prop}Name`, `${prop}Pixmap`];
+        if (!valueProps.some(p => this._propertiesList.includes(p))) {
+            await this.refreshAllProperties();
+            return;
+        }
+
         await Promise.all(
             props.filter(p =>
                 this._propertiesList.includes(p)).map(async p => {
@@ -296,12 +302,15 @@ class AppIndicatorProxy extends DBusProxy {
 
             this._cancellables.delete(cancellableName);
 
-            await Promise.all(
-                Object.entries(valuesVariant).map(([propertyName, valueVariant]) =>
-                    this._queuePropertyUpdate(propertyName, valueVariant, {
-                        skipEqualityCheck: true,
-                        cancellable,
-                    })));
+            const updates = Object.entries(valuesVariant).map(([propertyName, valueVariant]) =>
+                this._queuePropertyUpdate(propertyName, valueVariant, {
+                    skipEqualityCheck: true,
+                    cancellable,
+                }));
+
+            // Properties can appear after init: electron registers before writing its icon.
+            this._setupProxyPropertyList();
+            await Promise.all(updates);
         } catch (e) {
             if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
                 // the property may not even exist, silently ignore it
