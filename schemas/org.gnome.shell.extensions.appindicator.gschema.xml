@@ -17,7 +17,7 @@
       <summary>Contrast</summary>
     </key>
     <key name="icon-opacity" type="i">
-      <default>240</default>
+      <default>255</default>
       <summary>Opacity</summary>
     </key>
     <key name="icon-size" type="i">
