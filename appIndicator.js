@@ -207,19 +207,26 @@ class AppIndicatorProxy extends DBusProxy {
         if (prop.endsWith('Icon'))
             props.unshift('IconThemePath');
 
-        await Promise.all(
-            props.filter(p =>
-                this._propertiesList.includes(p)).map(async p => {
-                try {
-                    await this.refreshProperty(p, {
-                        skipEqualityCheck: p.endsWith('Pixmap'),
-                    });
-                } catch (e) {
-                    if (!AppIndicatorProxy.OPTIONAL_PROPERTIES.includes(p) ||
-                        !(e instanceof Gio.DBusError))
-                        logError(e);
-                }
-            }));
+        const cancellableName = `org.freedesktop.DBus.Properties.GetAll:${prop}`;
+        const cancellable = this._cancelRefreshProperties({
+            propertyName: cancellableName,
+            addNew: true,
+        });
+        const [values] = (await this.getProperties(cancellable)).deep_unpack();
+        this._cancellables.delete(cancellableName);
+
+        await Promise.all(props.map(p => {
+            if (!(p in values)) {
+                if (this.get_cached_property(p))
+                    this.set_cached_property(p, null);
+                return null;
+            }
+
+            return this._queuePropertyUpdate(p, values[p], {
+                skipEqualityCheck: p.endsWith('Pixmap'),
+                cancellable,
+            });
+        }));
     }
 
     _onSignal(sender, signal, ...args) {
