@@ -1650,10 +1650,10 @@ class AppIndicatorsIconActor extends St.Icon {
             this.get_theme_node().get_length('icon-size'));
         let iconStyle = AppIndicatorsIconActor.DEFAULT_STYLE;
 
-        if (themeIconSize > 0) {
+        if (themeIconSize > 0 || sizeValue > 0) {
             const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
 
-            if (themeIconSize / scaleFactor !== this._iconSize) {
+            if (sizeValue > 0 || themeIconSize / scaleFactor !== this._iconSize) {
                 iconStyle = `${AppIndicatorsIconActor.DEFAULT_STYLE};` +
                     'icon-size: 0';
             }
