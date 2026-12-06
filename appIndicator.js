@@ -1661,6 +1661,8 @@ class AppIndicatorsIconActor extends St.Icon {
 
         this.set_style(iconStyle);
         this.set_icon_size(this._iconSize);
+        this.width = -1;
+        this.height = -1;
     }
 
     _updateCustomIcons() {
