@@ -73,6 +73,12 @@ if gjs.found()
         gjs,
         args: ['-m', files('tests/testMenuUtils.js')],
         protocol: 'tap')
+
+    # Skipped when the gnome-shell and mutter typelibs are not installed
+    test('icon-loading',
+        gjs,
+        args: ['-m', files('tests/testIconLoading.js')],
+        protocol: 'tap')
 endif
 
 eslint = find_program('eslint', required: false)

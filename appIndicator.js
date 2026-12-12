@@ -1163,14 +1163,13 @@ class AppIndicatorsIconActor extends St.Icon {
         }
 
         const iconData = this._getIconData(iconName, themePath, iconSize, iconScaling);
-        const loadingId = iconData.file ? iconData.file.get_path() : id;
 
         const cancellable = await this._getIconLoadingCancellable(iconType, id);
         try {
             gicon = await this._createIconByIconData(iconData, iconSize,
                 iconScaling, cancellable);
         } finally {
-            this._cleanupIconLoadingCancellable(iconType, loadingId);
+            this._cleanupIconLoadingCancellable(iconType, id);
         }
         if (gicon)
             gicon = this._iconCache.add(id, gicon);
