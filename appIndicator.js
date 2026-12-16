@@ -261,10 +261,14 @@ class AppIndicatorProxy extends DBusProxy {
         if (this._signalsAccumulator)
             return;
 
-        this._signalsAccumulator = new PromiseUtils.TimeoutPromise(
+        const signalsAccumulator = new PromiseUtils.TimeoutPromise(
             MAX_UPDATE_FREQUENCY, GLib.PRIORITY_DEFAULT_IDLE, cancellable);
+        this._signalsAccumulator = signalsAccumulator;
         try {
-            await this._signalsAccumulator;
+            await signalsAccumulator;
+            // Signals received while refreshing must start a new batch: the
+            // accumulated properties are only read here, so they'd be lost.
+            delete this._signalsAccumulator;
             const refreshPropertiesPromises =
                 [...this._accumulatedProperties].map(p =>
                     this._refreshOwnProperties(p));
@@ -274,7 +278,8 @@ class AppIndicatorProxy extends DBusProxy {
             if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 throw e;
         } finally {
-            delete this._signalsAccumulator;
+            if (this._signalsAccumulator === signalsAccumulator)
+                delete this._signalsAccumulator;
         }
     }
 
