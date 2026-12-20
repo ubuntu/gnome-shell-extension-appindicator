@@ -403,6 +403,14 @@ class IndicatorStatusIcon extends BaseStatusIcon {
         return Clutter.EVENT_PROPAGATE;
     }
 
+    _shouldActivateOnPrimaryClick() {
+        if (this._indicator.supportsActivation === false)
+            return false;
+
+        const settings = SettingsManager.getDefaultGSettings();
+        return !!settings?.get_boolean('left-click-opens-app');
+    }
+
     async _waitForDoubleClick() {
         const {doubleClickTime} = getClutterSettings();
         this._waitDoubleClickPromise = new PromiseUtils.TimeoutPromise(
@@ -420,7 +428,15 @@ class IndicatorStatusIcon extends BaseStatusIcon {
     }
 
     vfunc_event(event) {
-        if (this.menu.numMenuItems && event.type() === Clutter.EventType.TOUCH_BEGIN)
+        if (event.type() !== Clutter.EventType.TOUCH_BEGIN)
+            return Clutter.EVENT_PROPAGATE;
+
+        if (this._shouldActivateOnPrimaryClick()) {
+            this._indicator.open(...event.get_coords(), event.get_time());
+            return Clutter.EVENT_STOP;
+        }
+
+        if (this.menu.numMenuItems)
             this.menu.toggle();
 
         return Clutter.EVENT_PROPAGATE;
@@ -441,6 +457,14 @@ class IndicatorStatusIcon extends BaseStatusIcon {
         if (event.get_button() === Clutter.BUTTON_SECONDARY) {
             this.menu.toggle();
             return Clutter.EVENT_PROPAGATE;
+        }
+
+        // An optional single left click (or tap) activates the application
+        // instead of only showing its menu, keeping right click for the menu.
+        if (event.get_button() === Clutter.BUTTON_PRIMARY &&
+            this._shouldActivateOnPrimaryClick()) {
+            this._indicator.open(...event.get_coords(), event.get_time());
+            return Clutter.EVENT_STOP;
         }
 
         const doubleClickHandled = this._maybeHandleDoubleClick(event);

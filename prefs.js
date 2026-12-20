@@ -14,6 +14,7 @@ import {
 
 const SettingsKey = {
     LEGACY_TRAY_ENABLED: 'legacy-tray-enabled',
+    LEFT_CLICK_OPENS_APP: 'left-click-opens-app',
     COMPACT_MODE_ENABLED: 'compact-mode-enabled',
     ICON_SIZE: 'icon-size',
     ICON_OPACITY: 'icon-opacity',

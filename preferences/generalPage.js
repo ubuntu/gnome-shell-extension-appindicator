@@ -35,6 +35,22 @@ class AppIndicatorGeneralPage extends Adw.PreferencesPage {
 
         this.group.add(legacyTraySwitch);
 
+        const leftClickOpensAppSwitch = new Adw.SwitchRow({
+            title: _('Open application on left click'),
+            subtitle: _('A single left click activates the application instead of showing its menu. Only works for applications that support activation.'),
+            active: this._settings.get_boolean(
+                this._settingsKey.LEFT_CLICK_OPENS_APP),
+        });
+
+        leftClickOpensAppSwitch.connect('notify::active', widget =>
+            this._settings.set_boolean(
+                this._settingsKey.LEFT_CLICK_OPENS_APP,
+                widget.get_active()
+            )
+        );
+
+        this.group.add(leftClickOpensAppSwitch);
+
         const compactModeSwitch = new Adw.SwitchRow({
             title: _('Compact Mode'),
             subtitle: _('Puts tray indicators closer together'),
