@@ -4,6 +4,11 @@
       <default>true</default>
       <summary>Enable legacy tray icons support</summary>
     </key>
+    <key name="left-click-opens-app" type="b">
+      <default>false</default>
+      <summary>Open application on left click</summary>
+      <description>A single left click activates the application instead of showing its menu. This only works for applications implementing the Activate method, other applications keep showing their menu.</description>
+    </key>
     <key name="icon-saturation" type="d">
       <default>0.0</default>
       <summary>Saturation</summary>

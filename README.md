@@ -7,6 +7,7 @@ This extension integrates Ubuntu AppIndicators and KStatusNotifierItems (KDE's b
 * Show indicator icons in the panel.
 * Reveal indicator menus upon click.
 * Double clicking an icon will activate the application window (if implemented by the indicator).
+* Optionally, a single left click on an icon can activate the application window instead of revealing the menu (if implemented by the indicator), while right click keeps revealing the menu.
 * Legacy tray icons
 * Middle mouse click an icon to send a 'SecondaryActivate' event to the application. Support needs to be implemented in the application. [Info 1](https://bugs.launchpad.net/unity/+bug/812933), [Info 2](https://developer.ubuntu.com/api/devel/ubuntu-13.10/c/AppIndicator3-0.1.html).
 
