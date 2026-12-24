@@ -598,14 +598,8 @@ const MenuItemFactory = {
         shellItem._dbusItem = dbusItem;
         shellItem._dbusClient = client;
 
-        if (shellItem instanceof PopupMenu.PopupMenuItem) {
-            shellItem._icon = new St.Icon({
-                style_class: 'popup-menu-icon',
-                xAlign: Clutter.ActorAlign.END,
-            });
-            shellItem.add_child(shellItem._icon);
+        if (shellItem instanceof PopupMenu.PopupMenuItem)
             shellItem.label.x_expand = true;
-        }
 
         // initialize our state
         MenuItemFactory._updateLabel.call(shellItem);
@@ -760,11 +754,23 @@ const MenuItemFactory = {
     },
 
     async _updateImage() {
-        if (!this._icon)
-            return; // might be missing on submenus / separators
+        if (!(this instanceof PopupMenu.PopupMenuItem))
+            return;
 
         const iconName = this._dbusItem.propertyGet('icon-name');
         const iconData = this._dbusItem.propertyGetVariant('icon-data');
+        if (!iconName && !iconData)
+            return;
+
+        // Text-only items may receive their first icon in a later update.
+        if (!this._icon) {
+            this._icon = new St.Icon({
+                style_class: 'popup-menu-icon',
+                xAlign: Clutter.ActorAlign.END,
+            });
+            this.add_child(this._icon);
+        }
+
         if (iconName) {
             this._icon.icon_name = iconName;
         } else if (iconData) {
