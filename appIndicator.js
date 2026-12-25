@@ -1153,7 +1153,7 @@ class AppIndicatorsIconActor extends St.Icon {
 
     // Will look the icon up in the cache, if it's found
     // it will return it. Otherwise, it will create it and cache it.
-    async _cacheOrCreateIconByName(iconType, iconSize, iconScaling, iconName, themePath) {
+    async _cacheOrCreateIconByName(iconType, iconSize, iconScaling, iconName, themePath, hasPixmap = false) {
         const id = `${iconType}:${iconName}@${iconSize * iconScaling}:${themePath || ''}`;
         let gicon = this._iconCache.get(id);
 
@@ -1162,7 +1162,12 @@ class AppIndicatorsIconActor extends St.Icon {
             return gicon;
         }
 
-        const iconData = this._getIconData(iconName, themePath, iconSize, iconScaling);
+        const iconData = this._getIconData(iconName, themePath, iconSize, iconScaling, hasPixmap);
+        if (!iconData.file && !iconData.name && hasPixmap) {
+            this._cancelLoadingByType(iconType);
+            return null;
+        }
+
         const loadingId = iconData.file ? iconData.file.get_path() : id;
 
         const cancellable = await this._getIconLoadingCancellable(iconType, id);
@@ -1315,7 +1320,7 @@ class AppIndicatorsIconActor extends St.Icon {
         return iconTheme;
     }
 
-    _getIconData(name, themePath, size, scale) {
+    _getIconData(name, themePath, size, scale, hasPixmap = false) {
         const emptyIconData = {iconInfo: null, file: null, name: null};
 
         if (!name) {
@@ -1379,6 +1384,17 @@ class AppIndicatorsIconActor extends St.Icon {
         }
 
         delete this._iconTheme;
+
+        if (hasPixmap) {
+            const iconInfo = Util.getDefaultTheme().lookup_icon_for_scale(name,
+                size, scale, this._getIconLookupFlags(this.get_theme_node()));
+            if (!iconInfo) {
+                Util.Logger.debug(
+                    `${this.debugId}, Icon '${name}' not found in default theme, falling back to pixmap`);
+                return emptyIconData;
+            }
+        }
+
         return {name, iconInfo: null, file: null};
     }
 
@@ -1543,14 +1559,16 @@ class AppIndicatorsIconActor extends St.Icon {
         if (iconType === SNIconType.ATTENTION)
             iconType = SNIconType.NORMAL;
 
+        const hasPixmap = Boolean(pixmap && pixmap.n_children());
+
         if (name) {
             const gicon = await this._cacheOrCreateIconByName(
-                iconType, iconSize, iconScaling, name, theme);
+                iconType, iconSize, iconScaling, name, theme, hasPixmap);
             if (gicon)
                 return gicon;
         }
 
-        if (pixmap && pixmap.n_children()) {
+        if (hasPixmap) {
             return this._createIconFromPixmap(iconType,
                 iconSize, iconScaling, scaleFactor, pixmap);
         }
