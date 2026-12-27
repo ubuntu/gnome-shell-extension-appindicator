@@ -79,6 +79,21 @@ const tests = [
 
         assertOrder(menu, ['second', 'first']);
     }],
+    ['leaves a row already at the target position in place', () => {
+        // Replacing items with new ids queues the additions while the
+        // old rows are still present, so an unchanged item can already
+        // sit at its target position when it is told to move there.
+        const menu = new FakeMenu(['open', 'separator', 'favorite-a-old',
+            'favorite-b-old', 'separator-2', 'rebuild', 'about', 'quit']);
+
+        MenuUtils.moveItemInMenu(menu, 'separator-2', 4);
+        MenuUtils.moveItemInMenu(menu, 'rebuild', 5);
+        MenuUtils.moveItemInMenu(menu, 'about', 6);
+        MenuUtils.moveItemInMenu(menu, 'quit', 7);
+
+        assertOrder(menu, ['open', 'separator', 'favorite-a-old',
+            'favorite-b-old', 'separator-2', 'rebuild', 'about', 'quit']);
+    }],
     ['leaves the menu alone for an item that has no row', () => {
         const menu = new FakeMenu(['first', 'second']);
 
