@@ -129,6 +129,8 @@ class AppIndicatorProxy extends DBusProxy {
     }
 
     destroy() {
+        this._destroyed = true;
+
         delete this._appInfo;
         delete this._fakeAppInfo;
 
@@ -393,7 +395,23 @@ class AppIndicatorProxy extends DBusProxy {
             }
             this._propertiesEmitTimeout = new PromiseUtils.TimeoutPromise(
                 MAX_UPDATE_FREQUENCY * 2, GLib.PRIORITY_DEFAULT_IDLE, params.cancellable);
-            await this._propertiesEmitTimeout;
+            try {
+                await this._propertiesEmitTimeout;
+            } catch (e) {
+                if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    throw e;
+
+                // The batched emit was cancelled (e.g. a concurrent refresh
+                // superseded this one), but the property changes are still
+                // pending. Deliver them instead of stranding them: a value
+                // cached after registration (e.g. IconName set late by
+                // Chromium/Electron apps) would otherwise never reach the
+                // display, because no later signal re-triggers it. A
+                // deliberate cancellation (name-owner loss / destroy) clears
+                // _changedProperties or marks the proxy destroyed.
+                if (this._destroyed)
+                    return;
+            }
 
             if (Object.keys(this._changedProperties).length) {
                 this.emit('g-properties-changed', GLib.Variant.new('a{sv}',
