@@ -129,6 +129,8 @@ class AppIndicatorProxy extends DBusProxy {
     }
 
     destroy() {
+        this._destroyed = true;
+
         delete this._appInfo;
         delete this._fakeAppInfo;
 
@@ -207,6 +209,20 @@ class AppIndicatorProxy extends DBusProxy {
         if (prop.endsWith('Icon'))
             props.unshift('IconThemePath');
 
+        // The property list is a snapshot taken when the service registered,
+        // but apps may expose more properties later: Chromium/Electron
+        // register their StatusNotifierItem before writing the tray icon
+        // (e.g. Discord on autostart), so properties like IconName can be
+        // missing from the snapshot. The signal that brought us here proves
+        // the app publishes this property family now, so add missing
+        // interface properties to the list instead of filtering them out for
+        // the lifetime of the connection.
+        props.forEach(p => {
+            if (!this._propertiesList.includes(p) &&
+                this.gInterfaceInfo.properties.some(pInfo => pInfo.name === p))
+                this._addExtraProperty(p);
+        });
+
         await Promise.all(
             props.filter(p =>
                 this._propertiesList.includes(p)).map(async p => {
@@ -215,8 +231,10 @@ class AppIndicatorProxy extends DBusProxy {
                         skipEqualityCheck: p.endsWith('Pixmap'),
                     });
                 } catch (e) {
-                    if (!AppIndicatorProxy.OPTIONAL_PROPERTIES.includes(p) ||
-                        !(e instanceof Gio.DBusError))
+                    // Probed properties may simply not exist on the app's
+                    // service; refreshProperty already logs the details at
+                    // debug level, so only surface unexpected errors.
+                    if (!(e instanceof Gio.DBusError))
                         logError(e);
                 }
             }));
@@ -377,7 +395,23 @@ class AppIndicatorProxy extends DBusProxy {
             }
             this._propertiesEmitTimeout = new PromiseUtils.TimeoutPromise(
                 MAX_UPDATE_FREQUENCY * 2, GLib.PRIORITY_DEFAULT_IDLE, params.cancellable);
-            await this._propertiesEmitTimeout;
+            try {
+                await this._propertiesEmitTimeout;
+            } catch (e) {
+                if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    throw e;
+
+                // The batched emit was cancelled (e.g. a concurrent refresh
+                // superseded this one), but the property changes are still
+                // pending. Deliver them instead of stranding them: a value
+                // cached after registration (e.g. IconName set late by
+                // Chromium/Electron apps) would otherwise never reach the
+                // display, because no later signal re-triggers it. A
+                // deliberate cancellation (name-owner loss / destroy) clears
+                // _changedProperties or marks the proxy destroyed.
+                if (this._destroyed)
+                    return;
+            }
 
             if (Object.keys(this._changedProperties).length) {
                 this.emit('g-properties-changed', GLib.Variant.new('a{sv}',
