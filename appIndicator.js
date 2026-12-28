@@ -207,6 +207,20 @@ class AppIndicatorProxy extends DBusProxy {
         if (prop.endsWith('Icon'))
             props.unshift('IconThemePath');
 
+        // The property list is a snapshot taken when the service registered,
+        // but apps may expose more properties later: Chromium/Electron
+        // register their StatusNotifierItem before writing the tray icon
+        // (e.g. Discord on autostart), so properties like IconName can be
+        // missing from the snapshot. The signal that brought us here proves
+        // the app publishes this property family now, so add missing
+        // interface properties to the list instead of filtering them out for
+        // the lifetime of the connection.
+        props.forEach(p => {
+            if (!this._propertiesList.includes(p) &&
+                this.gInterfaceInfo.properties.some(pInfo => pInfo.name === p))
+                this._addExtraProperty(p);
+        });
+
         await Promise.all(
             props.filter(p =>
                 this._propertiesList.includes(p)).map(async p => {
@@ -215,8 +229,10 @@ class AppIndicatorProxy extends DBusProxy {
                         skipEqualityCheck: p.endsWith('Pixmap'),
                     });
                 } catch (e) {
-                    if (!AppIndicatorProxy.OPTIONAL_PROPERTIES.includes(p) ||
-                        !(e instanceof Gio.DBusError))
+                    // Probed properties may simply not exist on the app's
+                    // service; refreshProperty already logs the details at
+                    // debug level, so only surface unexpected errors.
+                    if (!(e instanceof Gio.DBusError))
                         logError(e);
                 }
             }));
