@@ -346,9 +346,9 @@ export const DBusClient = GObject.registerClass({
     async _layoutUpdateUpdateAsync(cancellable) {
         // we only read the type property, because if the type changes after reading all properties,
         // the view would have to replace the item completely which we try to avoid
-        if (this._layoutUpdateCancellable)
-            this._layoutUpdateCancellable.cancel();
-
+        // This also releases the last completed update, as a child is connected
+        // to its parent until it's cancelled.
+        this._layoutUpdateCancellable?.cancel();
         this._layoutUpdateCancellable = cancellable;
 
         try {
@@ -356,7 +356,9 @@ export const DBusClient = GObject.registerClass({
                 ['type', 'children-display'], cancellable);
 
             this._updateLayoutState(true);
-            this._doLayoutUpdate(root, cancellable);
+            // The properties requests outlive this update, and the next one won't
+            // repeat them, so it must not cancel them.
+            this._doLayoutUpdate(root, cancellable.parent);
             this._gcItems();
             this._flagLayoutUpdateRequired = false;
             this._flagItemsUpdateRequired = false;
@@ -364,9 +366,6 @@ export const DBusClient = GObject.registerClass({
             if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 this._updateLayoutState(false);
             throw e;
-        } finally {
-            if (this._layoutUpdateCancellable === cancellable)
-                this._layoutUpdateCancellable = null;
         }
     }
 
@@ -439,22 +438,16 @@ export const DBusClient = GObject.registerClass({
     }
 
     async _doPropertiesUpdateAsync(cancellable) {
-        if (this._propertiesUpdateCancellable)
-            this._propertiesUpdateCancellable.cancel();
-
+        // As for the layout, this also releases the last completed update
+        this._propertiesUpdateCancellable?.cancel();
         this._propertiesUpdateCancellable = cancellable;
 
-        try {
-            const requests = [];
+        const requests = [];
 
-            this._items.forEach((_, id) =>
-                requests.push(this._requestProperties(id, cancellable)));
+        this._items.forEach((_, id) =>
+            requests.push(this._requestProperties(id, cancellable)));
 
-            await Promise.all(requests);
-        } finally {
-            if (this._propertiesUpdateCancellable === cancellable)
-                this._propertiesUpdateCancellable = null;
-        }
+        await Promise.all(requests);
     }
 
     _doPropertiesUpdate() {

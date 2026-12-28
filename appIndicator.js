@@ -1000,6 +1000,7 @@ class AppIndicatorsIconActor extends St.Icon {
         this._iconCache     = new IconCache.IconCache();
         this._cancellable   = new Gio.Cancellable();
         this._loadingIcons  = Object.create(null);
+        this._loadingCancellables = Object.create(null);
 
         Object.values(SNIconType).forEach(t => (this._loadingIcons[t] = new Map()));
 
@@ -1050,6 +1051,7 @@ class AppIndicatorsIconActor extends St.Icon {
             this._cancellable = null;
             this._indicator = null;
             this._loadingIcons = null;
+            this._loadingCancellables = null;
             this._iconTheme = null;
         });
     }
@@ -1131,7 +1133,12 @@ class AppIndicatorsIconActor extends St.Icon {
             this._cancelLoadingByType(iconType);
         }
 
+        // Nothing else of this type is loading now, but the last completed load
+        // is connected to the parent until it's cancelled, so release it.
+        this._loadingCancellables[iconType]?.cancel();
+
         const cancellable = new Util.CancellableChild(this._cancellable);
+        this._loadingCancellables[iconType] = cancellable;
         this._loadingIcons[iconType].set(loadingId, cancellable);
 
         return cancellable;
